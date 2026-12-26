@@ -17,6 +17,12 @@ const { guide } = Astro.props;
 const { Content, headings } = await render(guide);
 const seriesTitle = guide.data.series;
 const seriesSlug = guide.data.series.toLowerCase();
+
+// Series pages are generated from posts, so a guide without posts has none.
+const posts = await getCollection("posts");
+const hasSeriesPage = posts.some(
+   (post) => (post.data.series || "Other").toLowerCase() === seriesSlug
+);
 ---
 
 <Layout 
@@ -66,10 +72,16 @@ const seriesSlug = guide.data.series.toLowerCase();
             <nav class="flex items-center text-sm text-gray-500 mb-6 gap-2">
                <a href="/" class="hover:text-blue-600 transition-colors">Home</a>
                <span class="text-gray-300">/</span>
-               <a
-                  href={`/series/${seriesSlug}`}
-                  class="hover:text-blue-600 transition-colors">{seriesTitle}</a
-               >
+               {hasSeriesPage ? (
+                  <a
+                     href={`/series/${seriesSlug}`}
+                     class="hover:text-blue-600 transition-colors"
+                  >
+                     {seriesTitle}
+                  </a>
+               ) : (
+                  <span>{seriesTitle}</span>
+               )}
                <span class="text-gray-300">/</span>
                <span class="text-gray-900 font-medium">Guide</span>
             </nav>

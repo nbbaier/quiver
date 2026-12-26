@@ -1,7 +1,13 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { db } from "../../src/lib/db.js";
 import { inngest } from "../../src/lib/inngest.js";
 import { brainstormResults } from "../../src/lib/schema.js";
+import type { VercelRequest, VercelResponse } from "../../src/lib/vercel.js";
+
+interface BrainstormRequest {
+	ideaId?: number;
+	idea?: { title?: string; content?: string };
+	context?: string;
+}
 
 /**
  * POST /api/brainstorm
@@ -11,7 +17,10 @@ import { brainstormResults } from "../../src/lib/schema.js";
  * 2. Sends an event to Inngest to process in the background
  * 3. Returns the brainstorm ID for polling
  */
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(
+	req: VercelRequest<BrainstormRequest>,
+	res: VercelResponse,
+) {
 	if (req.method !== "POST") {
 		return res.status(405).json({ error: "Method not allowed" });
 	}

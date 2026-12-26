@@ -1,7 +1,7 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/db.js";
 import { brainstormResults } from "../../src/lib/schema.js";
+import type { VercelRequest, VercelResponse } from "../../src/lib/vercel.js";
 
 /**
  * GET /api/brainstorm/:id
