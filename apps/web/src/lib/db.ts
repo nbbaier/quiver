@@ -2,26 +2,15 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema.js";
 
-const dbUrl =
-	(typeof process !== "undefined" && process.env?.VITE_TURSO_DATABASE_URL) ||
-	(typeof import.meta !== "undefined" &&
-		import.meta.env?.VITE_TURSO_DATABASE_URL) ||
-	undefined;
-const dbToken =
-	(typeof process !== "undefined" && process.env?.VITE_TURSO_AUTH_TOKEN) ||
-	(typeof import.meta !== "undefined" &&
-		import.meta.env?.VITE_TURSO_AUTH_TOKEN) ||
-	undefined;
+// Server-only. Never import this from client code or give these variables a
+// VITE_ prefix: Vite would put the token in the public JavaScript bundle.
+const url = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
 
-if (!dbUrl || !dbToken) {
-	throw new Error(
-		"VITE_TURSO_DATABASE_URL and VITE_TURSO_AUTH_TOKEN must be set",
-	);
+if (!url || !authToken) {
+	throw new Error("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be set");
 }
 
-const client = createClient({
-	url: dbUrl,
-	authToken: dbToken,
-});
+const client = createClient({ url, authToken });
 
 export const db = drizzle(client, { schema });

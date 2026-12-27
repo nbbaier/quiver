@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/lib/db.js";
 import { brainstormResults } from "../../src/lib/schema.js";
 import type { VercelRequest, VercelResponse } from "../../src/lib/vercel.js";
+import { isAuthenticated } from "../../src/server/auth.js";
 
 /**
  * GET /api/brainstorm/:id
@@ -14,6 +15,10 @@ import type { VercelRequest, VercelResponse } from "../../src/lib/vercel.js";
 export default async function handler(req: VercelRequest, res: VercelResponse) {
 	if (req.method !== "GET") {
 		return res.status(405).json({ error: "Method not allowed" });
+	}
+
+	if (!isAuthenticated(req.headers.cookie)) {
+		return res.status(401).json({ error: "Sign in required" });
 	}
 
 	const { id } = req.query;

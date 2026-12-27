@@ -11,6 +11,7 @@
 		"dev:all": "bun run dev:inngest & bun run dev:api & bun run dev:client",
 		"build": "tsc -b && vite build",
 		"lint": "biome lint .",
+		"test": "bun test",
 		"preview": "vite preview",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",

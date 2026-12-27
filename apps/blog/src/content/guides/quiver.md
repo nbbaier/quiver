@@ -434,6 +434,8 @@ VITE_TURSO_AUTH_TOKEN=your-token-here
 
 **Why the `VITE_` prefix?** Vite only exposes environment variables that start with `VITE_` to your client-side code. This is a security feature—it prevents accidentally exposing server-only secrets to the browser.
 
+> **Local development only.** The prefix also means Vite copies this token into the JavaScript it builds, so anyone who opens the deployed site could read it and change your database. Step 10.4 moves database access behind the API and drops the prefix. Don't publish a build before then.
+
 **Security note:** Add `.env.local` to `.gitignore` so you don't commit your credentials:
 
 ```bash
@@ -5181,7 +5183,30 @@ Create `vercel.json` in the project root:
 }
 ```
 
-### Step 10.4: Deploy to Vercel
+### Step 10.4: Move the Database Behind the API
+
+Up to now, the browser has talked to Turso directly. That's convenient on your own machine, but Vite copies every `VITE_` variable into the public JavaScript bundle. Deploy it like that and anyone can take your database token.
+
+Fix this before your first deploy:
+
+1. **Rename the variables** to `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env.local` and `drizzle.config.ts`. Without the `VITE_` prefix, Vite leaves them out of the bundle.
+2. **Make `src/lib/db.ts` server-only** by reading `process.env.TURSO_DATABASE_URL` and `process.env.TURSO_AUTH_TOKEN` instead of `import.meta.env`.
+3. **Move the queries** from `src/lib/ideas.ts` into API routes: `GET` and `POST` on `/api/ideas`, `PATCH` and `DELETE` on `/api/ideas/:id`. Accept only the fields a client should be able to set.
+4. **Require a sign-in on every route except `/api/inngest`**, which Inngest signs itself. Hiding the token isn't enough: an open API lets strangers read your ideas and spend your Anthropic credits.
+5. **Have `src/lib/ideas.ts` call those routes with `fetch`.** Keep the same function names and the sync code barely changes. Dates arrive as strings, so convert them back with `new Date()`.
+
+The [finished version](https://github.com/nbbaier/quiver/tree/main/apps/web/src/server) uses one password and a signed, HTTP-only session cookie.
+
+Then build and check that the token is gone. This should print nothing:
+
+```bash
+bun run build
+grep -rE "eyJ|turso\.io" dist
+```
+
+**Already deployed with the `VITE_` variables?** Treat the token as leaked. Run `turso db tokens invalidate quiver`, then create a new one.
+
+### Step 10.5: Deploy to Vercel
 
 If you haven't already, install the Vercel CLI:
 
@@ -5208,20 +5233,22 @@ Vercel will ask:
 -  **Directory:** ./ (current)
 -  **Build settings:** Auto-detected (press Enter)
 
-### Step 10.5: Set Environment Variables
+### Step 10.6: Set Environment Variables
 
 In the Vercel dashboard (vercel.com):
 
 1. Go to your project → Settings → Environment Variables
 2. Add these variables:
 
-   -  `VITE_TURSO_DATABASE_URL`: Your Turso URL
-   -  `VITE_TURSO_AUTH_TOKEN`: Your Turso token
+   -  `TURSO_DATABASE_URL`: Your Turso URL
+   -  `TURSO_AUTH_TOKEN`: Your new Turso token
+   -  `QUIVER_PASSWORD`: The password for signing in (16+ characters)
+   -  `SESSION_SECRET`: Signs session cookies (`openssl rand -base64 32`)
    -  `ANTHROPIC_API_KEY`: Your Anthropic API key
 
 3. Make sure to select all environments (Production, Preview, Development)
 
-### Step 10.6: Redeploy
+### Step 10.7: Redeploy
 
 After setting environment variables, redeploy:
 

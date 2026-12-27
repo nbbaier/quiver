@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import * as api from "../lib/api";
 import type { Idea } from "../lib/schema";
 import * as sync from "../lib/sync";
 
@@ -11,6 +12,7 @@ export function useIdeas() {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<Error | null>(null);
 	const [syncing, setSyncing] = useState(false);
+	const [signInRequired, setSignInRequired] = useState(false);
 
 	// Filter state
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -50,6 +52,32 @@ export function useIdeas() {
 			setSyncing(false);
 		}
 	}, [syncing, fetchIdeas]);
+
+	// Any API call can find the session missing or expired
+	useEffect(() => {
+		const handleSignInRequired = () => setSignInRequired(true);
+		window.addEventListener(api.SIGN_IN_REQUIRED_EVENT, handleSignInRequired);
+		return () =>
+			window.removeEventListener(
+				api.SIGN_IN_REQUIRED_EVENT,
+				handleSignInRequired,
+			);
+	}, []);
+
+	/**
+	 * Sign in, then send anything queued while signed out.
+	 */
+	const signIn = async (password: string) => {
+		if (!(await api.signIn(password))) return false;
+		setSignInRequired(false);
+		try {
+			await syncChanges();
+		} catch (err) {
+			console.error("Sync after sign-in failed:", err);
+		}
+		await fetchIdeas();
+		return true;
+	};
 
 	// Fetch ideas on mount
 	useEffect(() => {
@@ -175,6 +203,8 @@ export function useIdeas() {
 		loading,
 		error,
 		syncing,
+		signInRequired,
+		signIn,
 
 		// Tag filter
 		allTags,

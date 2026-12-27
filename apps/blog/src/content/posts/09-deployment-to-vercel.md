@@ -42,14 +42,39 @@ export default handle(app);
 
 This tiny adapter tells Vercel: "Hey, take my Hono app and run it on your Edge Runtime."
 
+## Moving the Database Behind the API
+
+Up to now, the browser has talked to Turso directly. That's convenient on your own machine, but Vite copies every `VITE_` variable into the public JavaScript bundle. Deploy it like that and anyone can take your database token.
+
+Fix this before your first deploy:
+
+1. **Rename the variables** to `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env.local` and `drizzle.config.ts`. Without the `VITE_` prefix, Vite leaves them out of the bundle.
+2. **Make `src/lib/db.ts` server-only** by reading `process.env.TURSO_DATABASE_URL` and `process.env.TURSO_AUTH_TOKEN` instead of `import.meta.env`.
+3. **Move the queries** from `src/lib/ideas.ts` into API routes: `GET` and `POST` on `/api/ideas`, `PATCH` and `DELETE` on `/api/ideas/:id`. Accept only the fields a client should be able to set.
+4. **Require a sign-in on every route except `/api/inngest`**, which Inngest signs itself. Hiding the token isn't enough: an open API lets strangers read your ideas and spend your Anthropic credits.
+5. **Have `src/lib/ideas.ts` call those routes with `fetch`.** Keep the same function names and the sync code barely changes. Dates arrive as strings, so convert them back with `new Date()`.
+
+The [finished version](https://github.com/nbbaier/quiver/tree/main/apps/web/src/server) uses one password and a signed, HTTP-only session cookie.
+
+Then build and check that the token is gone. This should print nothing:
+
+```bash
+bun run build
+grep -rE "eyJ|turso\.io" dist
+```
+
+**Already deployed with the `VITE_` variables?** Treat the token as leaked. Run `turso db tokens invalidate quiver`, then create a new one.
+
 ## Environment Variables
 
 Go to your Vercel dashboard. Import the project from GitHub.
 
 You need to add the following environment variables (the ones from your `.env.local`):
 
--  `VITE_TURSO_DATABASE_URL`
--  `VITE_TURSO_AUTH_TOKEN`
+-  `TURSO_DATABASE_URL`
+-  `TURSO_AUTH_TOKEN`
+-  `QUIVER_PASSWORD` (the password for signing in, 16+ characters)
+-  `SESSION_SECRET` (signs session cookies: `openssl rand -base64 32`)
 -  `ANTHROPIC_API_KEY` (for the backend)
 -  `INNGEST_SIGNING_KEY` (you'll get this from the Inngest dashboard)
 -  `INNGEST_EVENT_KEY`

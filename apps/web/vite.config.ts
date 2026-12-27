@@ -4,6 +4,10 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+	server: {
+		// Same-origin API in development, so the session cookie works
+		proxy: { "/api": "http://localhost:3001" },
+	},
 	plugins: [
 		react(),
 		tailwindcss(),
@@ -45,23 +49,6 @@ export default defineConfig({
 			},
 			workbox: {
 				globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-				runtimeCaching: [
-					{
-						// Cache Turso API responses
-						urlPattern: /^https:\/\/.*\.turso\.io/,
-						handler: "NetworkFirst",
-						options: {
-							cacheName: "turso-api-cache",
-							expiration: {
-								maxEntries: 50,
-								maxAgeSeconds: 60 * 60 * 24, // 24 hours
-							},
-							cacheableResponse: {
-								statuses: [0, 200],
-							},
-						},
-					},
-				],
 			},
 		}),
 	],

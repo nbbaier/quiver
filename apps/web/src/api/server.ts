@@ -1,14 +1,32 @@
 import { streamText } from "ai";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { serve } from "inngest/hono";
 import { anthropic, systemPrompt, userPrompt } from "../lib/ai.js";
 import { inngest } from "../lib/inngest";
 import { functions } from "../lib/inngest-functions";
+import { createSession, isAuthenticated } from "../server/auth";
+import {
+	createIdea,
+	deleteIdea,
+	listIdeas,
+	updateIdea,
+} from "../server/ideas";
 
 const app = new Hono();
 
-app.use("/*", cors());
+// The same handlers Vercel serves from api/
+app.post("/api/session", (c) => createSession(c.req.raw));
+app.get("/api/ideas", (c) => listIdeas(c.req.raw));
+app.post("/api/ideas", (c) => createIdea(c.req.raw));
+app.patch("/api/ideas/:id", (c) => updateIdea(c.req.raw));
+app.delete("/api/ideas/:id", (c) => deleteIdea(c.req.raw));
+
+app.use("/api/brainstorm/*", async (c, next) => {
+	if (!isAuthenticated(c.req.header("cookie"))) {
+		return c.json({ error: "Sign in required" }, 401);
+	}
+	await next();
+});
 
 app.on(
 	["GET", "POST", "PUT"],

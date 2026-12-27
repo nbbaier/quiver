@@ -1,8 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-
-// In development, use the local Hono server
-// In production, use Vercel's API routes (relative URL)
-const API_URL = import.meta.env.DEV ? "http://localhost:3001" : "";
+import { apiFetch } from "../lib/api";
 
 interface Idea {
 	id: number;
@@ -47,9 +44,7 @@ export function useBrainstorm() {
 		async (brainstormId: number) => {
 			const poll = async () => {
 				try {
-					const response = await fetch(
-						`${API_URL}/api/brainstorm/${brainstormId}`,
-					);
+					const response = await apiFetch(`/api/brainstorm/${brainstormId}`);
 					const data = await response.json();
 
 					if (data.status === "completed") {
@@ -88,19 +83,11 @@ export function useBrainstorm() {
 			stopPolling();
 
 			try {
-				const response = await fetch(`${API_URL}/api/brainstorm`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						ideaId: idea.id,
-						idea: { title: idea.title, content: idea.content },
-						context,
-					}),
+				const response = await apiFetch("/api/brainstorm", "POST", {
+					ideaId: idea.id,
+					idea: { title: idea.title, content: idea.content },
+					context,
 				});
-
-				if (!response.ok) {
-					throw new Error("Failed to start brainstorm");
-				}
 
 				const data = await response.json();
 

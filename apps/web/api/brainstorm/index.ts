@@ -2,6 +2,7 @@ import { db } from "../../src/lib/db.js";
 import { inngest } from "../../src/lib/inngest.js";
 import { brainstormResults } from "../../src/lib/schema.js";
 import type { VercelRequest, VercelResponse } from "../../src/lib/vercel.js";
+import { isAuthenticated } from "../../src/server/auth.js";
 
 interface BrainstormRequest {
 	ideaId?: number;
@@ -23,6 +24,10 @@ export default async function handler(
 ) {
 	if (req.method !== "POST") {
 		return res.status(405).json({ error: "Method not allowed" });
+	}
+
+	if (!isAuthenticated(req.headers.cookie)) {
+		return res.status(401).json({ error: "Sign in required" });
 	}
 
 	try {

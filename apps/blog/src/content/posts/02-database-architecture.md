@@ -46,6 +46,8 @@ turso db tokens create quiver
 
 Create a `.env.local` file in your project root and add these values. Note the `VITE_` prefix, which makes them available to our client-side code.
 
+> **Local development only.** Vite copies every `VITE_` variable into the JavaScript it builds, so anyone who opens the deployed site could read this token and change your database. Before deploying, we [move database access behind the API](/posts/09-deployment-to-vercel) and drop the prefix. Don't publish a build before then.
+
 ```env
 VITE_TURSO_DATABASE_URL=libsql://quiver-yourusername.turso.io
 VITE_TURSO_AUTH_TOKEN=ey...

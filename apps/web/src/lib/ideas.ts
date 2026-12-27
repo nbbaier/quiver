@@ -1,21 +1,22 @@
-import { desc, eq } from "drizzle-orm";
-import { db } from "./db";
-import { type Idea, ideas, type NewIdea } from "./schema";
+import { apiFetch } from "./api";
+import type { Idea, NewIdea } from "./schema";
+
+/** JSON has no date type, so timestamps arrive as strings. */
+function parseIdea(idea: Idea): Idea {
+	return {
+		...idea,
+		createdAt: new Date(idea.createdAt),
+		updatedAt: new Date(idea.updatedAt),
+	};
+}
 
 /**
  * Fetch all ideas, newest first.
  */
 export async function getAllIdeas(): Promise<Idea[]> {
-	return db.select().from(ideas).orderBy(desc(ideas.createdAt));
-}
-
-/**
- * Fetch a single idea by ID.
- * Returns undefined if not found.
- */
-export async function getIdea(id: number): Promise<Idea | undefined> {
-	const results = await db.select().from(ideas).where(eq(ideas.id, id));
-	return results[0];
+	const response = await apiFetch("/api/ideas");
+	const ideas: Idea[] = await response.json();
+	return ideas.map(parseIdea);
 }
 
 /**
@@ -23,24 +24,21 @@ export async function getIdea(id: number): Promise<Idea | undefined> {
  * Returns the created idea with its generated ID.
  */
 export async function createIdea(data: NewIdea): Promise<Idea> {
-	const [created] = await db.insert(ideas).values(data).returning(); // Returns the inserted row
-	return created;
+	const response = await apiFetch("/api/ideas", "POST", data);
+	return parseIdea(await response.json());
 }
 
 /**
  * Update an existing idea.
- * Automatically updates the updatedAt timestamp.
+ * Returns undefined if it no longer exists.
  */
 export async function updateIdea(
 	id: number,
 	data: Partial<NewIdea>,
 ): Promise<Idea | undefined> {
-	const [updated] = await db
-		.update(ideas)
-		.set({ ...data, updatedAt: new Date() })
-		.where(eq(ideas.id, id))
-		.returning();
-	return updated;
+	const response = await apiFetch(`/api/ideas/${id}`, "PATCH", data);
+	const updated: Idea | null = await response.json();
+	return updated ? parseIdea(updated) : undefined;
 }
 
 /**
@@ -48,7 +46,7 @@ export async function updateIdea(
  * Consider using archiveIdea for soft delete instead.
  */
 export async function deleteIdea(id: number): Promise<void> {
-	await db.delete(ideas).where(eq(ideas.id, id));
+	await apiFetch(`/api/ideas/${id}`, "DELETE");
 }
 
 /**

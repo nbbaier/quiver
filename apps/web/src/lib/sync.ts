@@ -1,3 +1,4 @@
+import { UnauthorizedError } from "./api";
 import * as remoteDb from "./ideas";
 import * as localDb from "./local-db";
 import type { Idea, NewIdea } from "./schema";
@@ -9,7 +10,26 @@ import type { Idea, NewIdea } from "./schema";
  * 1. Local-first: All operations happen locally first
  * 2. Opportunistic sync: Sync to server when online
  * 3. Conflict resolution: Server wins (for simplicity)
+ *
+ * Being signed out is treated like being offline: the server rejected the
+ * change without applying it, so it is safe to queue.
  */
+
+/**
+ * Run a remote operation if we can reach the server.
+ * Returns `queued: true` when the change must be queued instead.
+ */
+async function tryRemote<T>(
+	operation: () => Promise<T>,
+): Promise<{ queued: false; value: T } | { queued: true }> {
+	if (!navigator.onLine) return { queued: true };
+	try {
+		return { queued: false, value: await operation() };
+	} catch (error) {
+		if (error instanceof UnauthorizedError) return { queued: true };
+		throw error;
+	}
+}
 
 // Prevent concurrent sync operations
 let isSyncing = false;
@@ -62,6 +82,10 @@ export async function syncToRemote(): Promise<{
 				await localDb.removePendingChange(change.id);
 				synced++;
 			} catch (error) {
+				// Every other change would be rejected too, so wait for sign-in
+				if (error instanceof UnauthorizedError) {
+					return { success: false, synced };
+				}
 				// Log but continue with other changes
 				console.error("Failed to sync change:", change, error);
 				// Keep the change in the queue for retry
@@ -117,13 +141,13 @@ export async function fetchAndCacheIdeas(): Promise<Idea[]> {
  * - If offline: Create locally with temp ID, queue for sync
  */
 export async function createIdeaOfflineFirst(data: NewIdea): Promise<Idea> {
-	if (navigator.onLine) {
-		const remoteIdea = await remoteDb.createIdea(data);
-		await localDb.saveLocalIdea(remoteIdea);
-		return remoteIdea;
+	const remote = await tryRemote(() => remoteDb.createIdea(data));
+	if (!remote.queued) {
+		await localDb.saveLocalIdea(remote.value);
+		return remote.value;
 	}
 
-	// Offline: Create local idea with temporary negative ID
+	// Offline or signed out: Create local idea with temporary negative ID
 	// Negative IDs indicate "not yet synced"
 	const tempIdea: Idea = {
 		id: -Date.now(),
@@ -148,9 +172,8 @@ export async function deleteIdeaOfflineFirst(id: number): Promise<void> {
 	await localDb.deleteLocalIdea(id);
 
 	if (id > 0) {
-		if (navigator.onLine) {
-			await remoteDb.deleteIdea(id);
-		} else {
+		const remote = await tryRemote(() => remoteDb.deleteIdea(id));
+		if (remote.queued) {
 			await localDb.addPendingChange({ type: "delete", ideaId: id });
 		}
 	}
@@ -171,15 +194,13 @@ export async function archiveIdeaOfflineFirst(
 	await localDb.saveLocalIdea(updated);
 
 	if (id > 0) {
-		if (navigator.onLine) {
-			return remoteDb.archiveIdea(id);
-		} else {
-			await localDb.addPendingChange({
-				type: "update",
-				ideaId: id,
-				data: { archived: true },
-			});
-		}
+		const remote = await tryRemote(() => remoteDb.archiveIdea(id));
+		if (!remote.queued) return remote.value;
+		await localDb.addPendingChange({
+			type: "update",
+			ideaId: id,
+			data: { archived: true },
+		});
 	}
 
 	return updated;

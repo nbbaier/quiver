@@ -3,6 +3,7 @@ import { IdeaForm } from "./components/IdeaForm";
 import { IdeaList } from "./components/IdeaList";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { SearchBar } from "./components/SearchBar";
+import { SignInForm } from "./components/SignInForm";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { useIdeas } from "./hooks/useIdeas";
@@ -13,6 +14,8 @@ function AppContent() {
 		loading,
 		error,
 		syncing,
+		signInRequired,
+		signIn,
 		setSearchQuery,
 		allTags,
 		selectedTags,
@@ -56,6 +59,8 @@ function AppContent() {
 				</header>
 
 				<main className="space-y-8">
+					{signInRequired && <SignInForm onSignIn={signIn} />}
+
 					{/* Idea capture form */}
 					<section className="bg-bg-card rounded-xl shadow-sm border border-border-default p-6">
 						<h2 className="text-lg font-semibold text-text-main mb-4">
