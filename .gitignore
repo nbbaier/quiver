@@ -38,3 +38,4 @@ pnpm-debug.log*
 report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 yarn-debug.log*
 yarn-error.log*
+.env*
